@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#456b52">
+<title>Tryb gotowania – Planer posiłków</title>
+<style>
+:root {
+  --green:#456b52; --green-dark:#36583f; --green-soft:#e9f0e8;
+  --bg:#f6f5f0; --card:#fff; --text:#25312b; --muted:#758078;
+  --line:#e7e9e2; --warning:#9a6b27;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:Arial, sans-serif; line-height:1.5;
+}
+header {
+  background:var(--green); color:#fff; padding:22px 18px 20px;
+}
+.header-inner, main { width:min(760px, 100%); margin:0 auto; }
+.eyebrow { font-size:11px; letter-spacing:1.3px; font-weight:bold; opacity:.85; }
+h1 { font-size:25px; line-height:1.2; margin:5px 0 4px; }
+.header-sub { font-size:13px; opacity:.9; }
+main { padding:16px 14px 40px; }
+.panel {
+  background:var(--card); border:1px solid var(--line); border-radius:15px;
+  padding:15px; margin-bottom:13px; box-shadow:0 2px 8px rgba(37,49,43,.035);
+}
+.controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+label.small-label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+input[type="date"], .file-button {
+  width:100%; min-height:46px; border:1px solid #dfe3dc; border-radius:10px;
+  background:#fff; color:var(--text); padding:10px; font:inherit;
+}
+.file-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.file-button {
+  
+  position: relative;
+  overflow: hidden;
+  }
+
+  .file-button input {
+  display: block;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.file-status { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.meal-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:13px; }
+.meal-tab {
+  border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--muted);
+  padding:12px 8px; font-size:15px; font-weight:bold; cursor:pointer;
+}
+.meal-tab.active { background:var(--green); color:#fff; border-color:var(--green); }
+.recipe-top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.recipe-title { font-size:23px; line-height:1.2; margin:0 0 8px; }
+.meta { color:var(--muted); font-size:13px; }
+.section-title { font-size:17px; margin:0 0 12px; }
+.ingredient-list { list-style:none; padding:0; margin:0; }
+.ingredient-list li {
+  display:flex; align-items:center; gap:12px; padding:11px 2px;
+  border-bottom:1px solid #edf0ea; font-size:16px;
+}
+.ingredient-list li:last-child { border-bottom:0; }
+.ingredient-list input {
+  width:23px; height:23px; flex:0 0 23px; accent-color:var(--green);
+}
+.ingredient-list li.done span { color:#929b94; text-decoration:line-through; }
+.notes { white-space:pre-wrap; font-size:16px; }
+.empty { text-align:center; padding:28px 14px; color:var(--muted); }
+.empty strong { display:block; color:var(--text); font-size:17px; margin-bottom:5px; }
+.hidden { display:none !important; }
+.notice { color:var(--warning); font-size:13px; }
+.actions { display:flex; justify-content:flex-end; margin-top:10px; }
+.text-button {
+  border:0; background:transparent; color:var(--green); font-weight:bold;
+  padding:8px 0; cursor:pointer; font-size:13px;
+}
+footer { text-align:center; color:var(--muted); font-size:11px; padding:5px 10px 24px; }
+@media (min-width:600px) {
+  header { padding:28px 24px 24px; }
+  main { padding:22px 20px 50px; }
+  .panel { padding:20px; }
+  h1 { font-size:29px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="eyebrow">PLANER POSIŁKÓW</div>
+    <h1>Tryb gotowania</h1>
+    <div class="header-sub" id="headerDate">Wczytaj bazę, aby zobaczyć zaplanowany przepis.</div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="file-row">
+      <label class="file-button">
+        Wczytaj planer.json
+        <input id="jsonFile" type="file" accept=".json,application/json">
+      </label>
+      <div class="file-status" id="fileStatus">Nie wczytano jeszcze bazy danych.</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="controls">
+      <div>
+        <label class="small-label" for="selectedDate">Dzień</label>
+        <input id="selectedDate" type="date">
+      </div>
+      <div>
+        <label class="small-label">Wybrany posiłek</label>
+        <div id="mealHint" style="padding:11px 2px;color:var(--muted);font-size:14px">Obiad lub kolacja</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="meal-tabs" role="tablist" aria-label="Wybór posiłku">
+    <button class="meal-tab active" id="lunchTab" type="button" aria-selected="true">Obiad</button>
+    <button class="meal-tab" id="dinnerTab" type="button" aria-selected="false">Kolacja</button>
+  </div>
+
+  <section id="recipeView" class="hidden">
+    <div class="panel">
+      <div class="recipe-top">
+        <div>
+          <div class="eyebrow" style="color:var(--green)">ZAPLANOWANY POSIŁEK</div>
+          <h2 class="recipe-title" id="recipeName"></h2>
+          <div class="meta" id="recipeMeta"></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="panel">
+      <h3 class="section-title">Składniki</h3>
+      <ul class="ingredient-list" id="ingredientList"></ul>
+      <div class="actions">
+        <button class="text-button" id="resetIngredients" type="button">Odznacz składniki</button>
+      </div>
+    </section>
+
+    <section class="panel" id="notesPanel">
+      <h3 class="section-title">Sposób przygotowania</h3>
+      <div class="notes" id="recipeNotes"></div>
+    </section>
+  </section>
+
+  <section id="emptyView" class="panel empty">
+    <strong>Wczytaj plik planer.json</strong>
+    Wybierz bazę danych, a pokażę przepis przypisany do wybranego dnia.
+  </section>
+  <div id="errorView" class="panel notice hidden"></div>
+</main>
+<footer>Dane są tylko odczytywane w tej stronie. Oryginalny plik planer.json nie jest zmieniany.</footer>
+
+<script>
+(() => {
+  let state = null;
+  let selectedMeal = "Obiad";
+
+  const $ = id => document.getElementById(id);
+  const dateInput = $("selectedDate");
+  const today = new Date();
+  const localDate = [
+    today.getFullYear(),
+    String(today.getMonth()+1).padStart(2,"0"),
+    String(today.getDate()).padStart(2,"0")
+  ].join("-");
+  dateInput.value = localDate;
+
+  function setMeal(meal) {
+    selectedMeal = meal;
+    $("lunchTab").classList.toggle("active", meal === "Obiad");
+    $("dinnerTab").classList.toggle("active", meal === "Kolacja");
+    $("lunchTab").setAttribute("aria-selected", String(meal === "Obiad"));
+    $("dinnerTab").setAttribute("aria-selected", String(meal === "Kolacja"));
+    $("mealHint").textContent = meal;
+    render();
+  }
+
+  function showError(message) {
+    $("errorView").textContent = message;
+    $("errorView").classList.remove("hidden");
+  }
+
+  function hideError() {
+    $("errorView").classList.add("hidden");
+    $("errorView").textContent = "";
+  }
+
+  function formatDate(value) {
+    if (!value) return "";
+    const [y,m,d] = value.split("-").map(Number);
+    const date = new Date(y, m-1, d);
+    return new Intl.DateTimeFormat("pl-PL", {
+      weekday:"long", day:"numeric", month:"long", year:"numeric"
+    }).format(date);
+  }
+
+  function formatQty(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return String(value);
+    return Number(value.toFixed(2)).toLocaleString("pl-PL");
+  }
+
+  function findRecipe(date, meal) {
+    const plan = state?.plans?.[`${date}_${meal}`];
+    if (!plan) return { plan:null, recipe:null };
+    const recipe = (state.recipes || []).find(r => r.id === plan.recipeId);
+    return { plan, recipe: recipe || null };
+  }
+
+  function render() {
+    hideError();
+    $("headerDate").textContent = dateInput.value ? formatDate(dateInput.value) : "";
+    if (!state) {
+      $("recipeView").classList.add("hidden");
+      $("emptyView").classList.remove("hidden");
+      return;
+    }
+
+    const {plan, recipe} = findRecipe(dateInput.value, selectedMeal);
+    if (!plan || !recipe) {
+      $("recipeView").classList.add("hidden");
+      $("emptyView").classList.remove("hidden");
+      if (plan && !recipe) {
+        $("emptyView").innerHTML =
+          "<strong>Nie znaleziono przepisu</strong>Plan wskazuje przepis, którego nie ma w wczytanej bazie.";
+      } else {
+        $("emptyView").innerHTML =
+          `<strong>Brak zaplanowanego posiłku</strong>Nie przypisano przepisu na ${selectedMeal.toLowerCase()} w tym dniu.`;
+      }
+      return;
+    }
+
+    $("emptyView").classList.add("hidden");
+    $("recipeView").classList.remove("hidden");
+    $("recipeName").textContent = recipe.name || "Bez nazwy";
+
+    const baseServings = Math.max(1, Number(recipe.servings) || 1);
+    const plannedServings = Math.max(1, Number(plan.servings) || baseServings);
+    const time = Number(recipe.time) || 0;
+    $("recipeMeta").textContent =
+      `${selectedMeal} · ${plannedServings} ${plannedServings === 1 ? "porcja" : "porcje"}${time ? " · " + time + " min" : ""}`;
+
+    const list = $("ingredientList");
+    list.replaceChildren();
+    const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
+
+    if (!ingredients.length) {
+      const li = document.createElement("li");
+      li.textContent = "Ten przepis nie ma zapisanych składników.";
+      list.appendChild(li);
+    } else {
+      ingredients.forEach((ingredient, index) => {
+        const li = document.createElement("li");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.id = `ingredient-${index}`;
+        const span = document.createElement("span");
+
+        const name = ingredient.name || "Składnik";
+        const rawQty = String(ingredient.qty ?? "").trim().replace(",", ".");
+        let quantity = "";
+        if (rawQty !== "") {
+          const numeric = Number(rawQty);
+          quantity = Number.isFinite(numeric)
+            ? formatQty(numeric * plannedServings / baseServings)
+            : String(ingredient.qty);
+        }
+        const unit = String(ingredient.unit || "").trim();
+        span.textContent = `${name}${quantity ? " — " + quantity : ""}${unit ? " " + unit : ""}`;
+
+        checkbox.addEventListener("change", () => li.classList.toggle("done", checkbox.checked));
+        li.append(checkbox, span);
+        list.appendChild(li);
+      });
+    }
+
+    const notes = String(recipe.notes || "").trim();
+    $("recipeNotes").textContent = notes || "Brak opisu przygotowania tego przepisu.";
+    $("notesPanel").classList.toggle("hidden", !notes);
+  }
+
+  $("jsonFile").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const fileData = JSON.parse(await file.text());
+      const parsed = fileData.data || fileData;
+      if (!parsed || typeof parsed !== "object" ||
+          !Array.isArray(parsed.recipes) ||
+          !parsed.plans || typeof parsed.plans !== "object") {
+        throw new Error("Plik nie ma oczekiwanej struktury. Potrzebne są pola recipes i plans.");
+      }
+      state = parsed;
+      $("fileStatus").textContent = `Wczytano: ${file.name} · ${parsed.recipes.length} przepisów`;
+      render();
+    } catch (error) {
+      state = null;
+      $("fileStatus").textContent = "Nie udało się wczytać pliku.";
+      showError(error.message || "Nieprawidłowy plik JSON.");
+      $("recipeView").classList.add("hidden");
+      $("emptyView").classList.remove("hidden");
+    }
+  });
+
+  $("lunchTab").addEventListener("click", () => setMeal("Obiad"));
+  $("dinnerTab").addEventListener("click", () => setMeal("Kolacja"));
+  dateInput.addEventListener("change", render);
+  $("resetIngredients").addEventListener("click", () => {
+    document.querySelectorAll("#ingredientList input[type=checkbox]").forEach(box => {
+      box.checked = false;
+      box.closest("li").classList.remove("done");
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
