@@ -7,12 +7,12 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./Nowoczesna ikona planowania posiłków.png",
+      "src": "./Ikona.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./Nowoczesna ikona planowania posiłków.png",
+      "src": "./Ikona.png",
       "sizes": "512x512",
       "type": "image/png"
     }
